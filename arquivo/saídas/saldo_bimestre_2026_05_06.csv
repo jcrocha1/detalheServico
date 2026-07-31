@@ -1,0 +1,22 @@
+﻿antiguidade;graduacao;nome;grupo;total_servicos;analista_dia;operador_dia;analista_noite;servico_dia_semana;servico_fim_semana_feriado;credito_anterior;debito_aproveitavel_anterior;credito_anterior_dia_semana;debito_anterior_dia_semana;credito_anterior_fim_semana_feriado;debito_anterior_fim_semana_feriado;total_compensado_dia_semana;total_compensado_fim_semana_feriado;total_compensado;referencia_dia_semana;referencia_fim_semana_feriado;referencia_compensacao;credito_dia_semana;debito_dia_semana;credito_fim_semana_feriado;debito_fim_semana_feriado;credito_a_compensar;debito_teorico;ausencias_no_mes;observacao
+1;1ºSG-HN;MALTEZ;A;10;4;1;5;6;4;0;0;0;0;0;0;6;4;10;3;1;4;3;0;3;0;6;0;;
+2;1ºSG-HN;CUNHA;B;1;1;0;0;0;1;0;0;0;0;0;0;0;1;1;3;1;4;0;3;0;0;0;3;destacado (07/05/2026 a 20/10/2026);diferença por ausência/impedimento registrado
+3;1ºSG-HN;GUALBERTO;C;11;4;1;6;8;3;0;0;0;0;0;0;8;3;11;3;1;4;5;0;2;0;7;0;;
+4;1ºSG-HN;SARDI;A;4;1;1;2;3;1;0;0;0;0;0;0;3;1;4;3;1;4;0;0;0;0;0;0;;
+5;2ºSG-ME;JULIANA;B;8;3;1;4;7;1;0;0;0;0;0;0;7;1;8;3;1;4;4;0;0;0;4;0;férias (25/05/2026 a 03/06/2026);teve ausência/impedimento registrado
+6;2ºSG-ME;GARCEZ;C;2;1;0;1;1;1;0;0;0;0;0;0;1;1;2;3;1;4;0;2;0;0;0;2;fora da escala (10/05/2026 a 31/12/9999);diferença por ausência/impedimento registrado
+7;2ºSG-ME;LETICIA IZABEL;A;9;4;2;3;7;2;0;0;0;0;0;0;7;2;9;3;1;4;4;0;1;0;5;0;;
+8;2ºSG-SI;MACEDO;B;10;3;2;5;8;2;0;0;0;0;0;0;8;2;10;3;1;4;5;0;1;0;6;0;;
+9;2ºSG-HN;JONEI;C;10;4;2;4;7;3;0;0;0;0;0;0;7;3;10;3;1;4;4;0;2;0;6;0;;
+10;2ºSG-SI;CARVALHO;A;9;4;1;4;7;2;0;0;0;0;0;0;7;2;9;3;1;4;4;0;1;0;5;0;;
+11;2ºSG-HN;COELHO;B;9;5;1;3;7;2;0;0;0;0;0;0;7;2;9;3;1;4;4;0;1;0;5;0;;
+12;2ºSG-SI;ANTUNES;C;11;6;2;3;7;4;0;0;0;0;0;0;7;4;11;3;1;4;4;0;3;0;7;0;;
+13;3ºSG-ME;CRISTINA;A;7;3;0;4;5;2;0;0;0;0;0;0;5;2;7;3;1;4;2;0;1;0;3;0;;
+14;3ºSG-ME;LETÍCIA MAURITY;B;10;3;2;5;6;4;0;0;0;0;0;0;6;4;10;3;1;4;3;0;3;0;6;0;;
+15;3ºSG-ME;ROSILENE;C;9;4;1;4;6;3;0;0;0;0;0;0;6;3;9;3;1;4;3;0;2;0;5;0;;
+16;2ºSG-ME;MARIANA;A;10;5;5;0;5;5;0;0;0;0;0;0;5;5;10;3;1;4;2;0;4;0;6;0;;
+17;3ºSG-ME;ANABEL;B;13;11;2;0;8;5;0;0;0;0;0;0;8;5;13;3;1;4;5;0;4;0;9;0;;
+18;3ºSG-ME;CÉSAR AUGUSTO;C;5;1;2;2;3;2;0;0;0;0;0;0;3;2;5;3;1;4;0;0;1;0;1;0;destacado (23/02/2026 a 31/05/2026);teve ausência/impedimento registrado
+19;3ºSG-ME;TATYANE;A;12;10;0;2;6;6;0;0;0;0;0;0;6;6;12;3;1;4;3;0;5;0;8;0;;
+20;CB-ME;NICOLAS;B;12;7;2;3;8;4;0;0;0;0;0;0;8;4;12;3;1;4;5;0;3;0;8;0;;
+21;CB-ME;ÁGHATA;C;11;8;2;1;8;3;0;0;0;0;0;0;8;3;11;3;1;4;5;0;2;0;7;0;;

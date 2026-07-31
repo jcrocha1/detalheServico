@@ -1,0 +1,25 @@
+CRITERIOS ATUAIS DA ESCALA
+
+1. O grupo do dia segue A, B, C continuamente.
+2. Somente militares aptos do grupo responsável concorrem.
+3. Ausências retiram a pessoa apenas no período registrado.
+4. Restrições como so_operador valem somente entre inicio e fim.
+5. AN, AD e OD são escolhidos em conjunto.
+6. O primeiro objetivo é equilibrar o total acumulado de serviços.
+7. Depois são equilibradas as quantidades de AN, AD e OD.
+8. O total acumulado considera o saldo anterior e o mês atual.
+9. Quem deu mais serviços tende a folgar.
+10. A antiguidade é desempate: o mais antigo é preservado e tende a folgar.
+11. O RETÉM é escolhido entre os folgados aptos do próprio grupo.
+12. O RETÉM não conta como serviço enquanto não for acionado.
+13. Antes da escala, o programa garante quatro aptos por dia e pode remanejar
+    pessoal, salvando entrada/grupo_AAAA_MM.csv.
+14. Ao final do mês, outro balanceamento pode preparar os grupos do mês
+    seguinte conforme a média de serviços.
+15. CSV com vírgula ou ponto e vírgula é aceito; vírgula é convertida para
+    ponto e vírgula.
+
+Fluxo resumido:
+
+grupo -> aptidão -> restrições -> combinações AN/AD/OD -> total de serviços
+-> equilíbrio das funções -> antiguidade -> RETÉM

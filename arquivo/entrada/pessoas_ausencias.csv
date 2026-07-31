@@ -1,0 +1,21 @@
+antiguidade;graduacao;nome;grupo;ausencia_inicio;ausencia_fim;motivo;so_diurno;so_noturno;so_dia_semana;so_fim_semana_feriado;so_analista;so_operador
+1;1ºSG-HN;MALTEZ;A;;;;;;;;;
+2;1ºSG-HN;CUNHA;B;07/05/2026;20/10/2026;destacado;;;;;;
+3;1ºSG-HN;GUALBERTO;C;;;;;;;;;
+4;1ºSG-HN;SARDI;A;;;;;;;;;
+5;2ºSG-ME;JULIANA;B;25/05/2026;03/06/2026;férias;;;;;;
+6;2ºSG-ME;LETICIA IZABEL;C;;;;;;;;;
+7;2ºSG-SI;MACEDO;A;;;;;;;;;
+8;2ºSG-HN;JONEI;B;;;;;;;;;
+9;2ºSG-SI;CARVALHO;C;;;;;;;;;
+10;2ºSG-HN;COELHO;A;;;;;;;;;
+11;2ºSG-SI;ANTUNES;B;;;;;;;;;
+12;2ºSG-ME;MARIANA;C;;;;;;;;;sim
+13;3ºSG-ME;ANABEL;A;15/06/26;26/06/26;férias;sim;;;;;
+14;3ºSG-ME;CÉSAR AUGUSTO;B;23/02/2026;31/05/2026;destacado;;;;;;
+15;3ºSG-ME;CRISTINA;C;;;;;;;;;
+16;3ºSG-ME;LETÍCIA MAURITY;A;08/06/26;19/06/26;férias;;;;;;
+17;3ºSG-ME;ROSILENE;B;;;;;;;;;
+18;3ºSG-ME;TATYANE;C;;;;;;;;;
+19;CB-ME;NICOLAS;A;19/05/26;24/05/26;dispensa médica;;;;;;
+20;CB-ME;ÁGHATA;B;;;;;;;;;
