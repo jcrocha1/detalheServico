@@ -22,9 +22,14 @@ Ausências e restrições não mudam essa sequência.
 Para o dia analisado:
 
 1. considerar somente o grupo responsável;
-2. excluir ausentes;
-3. aplicar restrições válidas naquela data;
-4. rejeitar combinações incompatíveis com AN, AD ou OD.
+2. excluir ausentes, incluindo a véspera e o dia seguinte, em dias corridos;
+3. proteger também os fins de semana e feriados adjacentes às férias;
+4. reservar os acompanhamentos de retorno nas passagens aptas do grupo,
+   aproveitando as marcações existentes (90 a 179 dias exigem um, 180 ou mais
+   exigem dois em datas distintas);
+5. excluir de titular e RETÉM quem acompanha naquele dia ou ainda não concluiu
+   os acompanhamentos obrigatórios;
+6. aplicar restrições válidas naquela data e rejeitar funções incompatíveis.
 
 ## IV. Escolha dos titulares
 

@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from detalhe import normalizar_csv_ponto_virgula
+import detalhe as escala
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -61,6 +61,7 @@ CABECALHOS_SERVICO = {
 class Pessoa:
     graduacao: str
     nome: str
+    grupo: str = ""
 
 
 @dataclass(frozen=True)
@@ -109,7 +110,7 @@ def normalizar_cabecalho(texto: object | None) -> str:
 
 
 def detectar_delimitador(caminho: Path) -> str:
-    normalizar_csv_ponto_virgula(caminho)
+    escala.normalizar_csv_ponto_virgula(caminho)
     return ";"
 
 
@@ -151,7 +152,7 @@ def ler_pessoas(caminho: Path) -> dict[str, Pessoa]:
         nome = linha.get("nome", "")
         graduacao = linha.get("graduacao", "")
         if nome:
-            pessoas[normalizar(nome)] = Pessoa(graduacao=graduacao, nome=nome)
+            pessoas[normalizar(nome)] = Pessoa(graduacao, nome, linha.get("grupo", ""))
     return pessoas
 
 
@@ -335,6 +336,54 @@ def descrever_ocorrencias(ocorrencias: list[Ocorrencia]) -> str:
     return "; ".join(partes)
 
 
+def plano_para_trocas(
+    detalhe: ArquivoDetalhe, pessoas: dict[str, Pessoa]
+) -> escala.PlanoMes:
+    # Na alteração de uma tabela pronta só valem acompanhamentos já registrados.
+    cadastro = [
+        escala.Pessoa(i, pessoa.graduacao, pessoa.nome, pessoa.grupo)
+        for i, pessoa in enumerate(pessoas.values(), 1)
+    ]
+    ausencias, restricoes = escala.carregar_ausencias(
+        ENTRADA_DIR / "ausencias.csv", cadastro, detalhe.ano
+    )
+    registros = escala.carregar_acompanhamentos_servico(ENTRADA_DIR / "acompanhando.csv")
+    proximo = date(*escala.obter_mes_seguinte(detalhe.ano, detalhe.mes), 1)
+    registros.extend(escala.historico_acompanhamentos(cadastro, ausencias, proximo))
+    return escala.planejar_mes(
+        cadastro, detalhe.ano, detalhe.mes, "A", 1, ausencias, restricoes,
+        escala.carregar_feriados(ENTRADA_DIR / "feriados.csv"), registros,
+        automaticos_desde=date.max,
+    )
+
+
+def manter_acompanhamentos(
+    linhas: list[list[str]],
+    detalhe: ArquivoDetalhe,
+    plano: escala.PlanoMes,
+    pessoas: dict[str, Pessoa],
+) -> None:
+    colunas = [normalizar_cabecalho(campo) for campo in linhas[0]]
+    indice = indice_data(linhas[0])
+    por_dia = {
+        parsear_data(linha[indice], detalhe.ano): linha
+        for linha in linhas[1:] if len(linha) > indice and linha[indice].strip()
+    }
+    for item in plano.acompanhamentos:
+        dia = parsear_data(item.dia, detalhe.ano)
+        campo = escala.campo_servico_detalhe(item.servico)
+        if campo == "operador_dia" and campo not in colunas:
+            campo = "operador"
+        if dia not in por_dia or campo not in colunas:
+            continue
+        linha = por_dia[dia]
+        coluna = colunas.index(campo)
+        nome = formatar_pessoa(item.nome, pessoas)
+        marcador = f"{nome} {escala.MARCADOR_ACOMPANHANDO}"
+        if marcador not in linha[coluna].splitlines():
+            linha[coluna] += "\n" + marcador
+
+
 def aplicar_trocas_ao_detalhe(
     detalhe: ArquivoDetalhe,
     trocas: list[Troca],
@@ -362,6 +411,7 @@ def aplicar_trocas_ao_detalhe(
             trocas_por_data.setdefault(data_por, []).append((troca.nome_por, troca.nome_de))
 
     alteracoes = 0
+    plano = None
     for linha in linhas[1:]:
         if data_idx >= len(linha) or not linha[data_idx].strip():
             continue
@@ -389,6 +439,12 @@ def aplicar_trocas_ao_detalhe(
             if not ocorrencias:
                 continue
 
+            if plano is None:
+                plano = plano_para_trocas(detalhe, pessoas)
+            substituto = pessoas.get(normalizar(destino))
+            if substituto is None:
+                raise ValueError(f"Não encontrei {destino} na base de grupos para validar a troca.")
+            escala.validar_destino_troca(plano, substituto.nome, data_linha)
             ocorrencias_destino = localizar_ocorrencias(
                 linha,
                 cabecalhos,
@@ -418,6 +474,8 @@ def aplicar_trocas_ao_detalhe(
                 linha[ocorrencia.indice_coluna] = novo_valor
                 alteracoes += 1
 
+    if alteracoes and plano is not None:
+        manter_acompanhamentos(linhas, detalhe, plano, pessoas)
     return linhas, delimitador, alteracoes
 
 

@@ -40,7 +40,7 @@ import tempfile
 import traceback
 import unicodedata
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import date, timedelta
 from fractions import Fraction
 from pathlib import Path
 
@@ -546,6 +546,12 @@ class AcompanhamentoServico:
     servico: str
 
 
+@dataclass
+class PlanoMes:
+    impedidos: set[tuple[str, date]]
+    acompanhamentos: list[AcompanhamentoServico]
+
+
 @dataclass(frozen=True)
 class SaldoAnterior:
     total_servicos: int = 0
@@ -662,11 +668,13 @@ def carregar_dados_unificados(
                         f"Linha {numero_linha}: preencha ausencia_inicio, "
                         "motivo e, se houver fim, ausencia_fim; ou deixe os campos em branco."
                     )
+                inicio_data, fim_data = datas_afastamento(inicio, fim, ano_padrao)
+                validar_periodo(inicio_data, fim_data, numero_linha, nome)
                 ausencias.append(
                     Ausencia(
                         nome,
-                        interpretar_data(inicio, ano_padrao),
-                        interpretar_fim_periodo(fim, ano_padrao),
+                        inicio_data,
+                        fim_data,
                         motivo,
                         compensavel,
                         balancear_domingo_ferias,
@@ -778,9 +786,9 @@ def carregar_ausencias(
                             f"Linha {numero_linha}: informe ausencia_inicio para {nome}."
                         )
                     inicio_data = date.min
+                    fim_data = interpretar_fim_periodo(fim, ano_padrao)
                 else:
-                    inicio_data = interpretar_data(inicio, ano_padrao)
-                fim_data = interpretar_fim_periodo(fim, ano_padrao)
+                    inicio_data, fim_data = datas_afastamento(inicio, fim, ano_padrao)
                 validar_periodo(inicio_data, fim_data, numero_linha, nome)
 
             if ausencia_marcada:
@@ -1020,6 +1028,21 @@ def interpretar_fim_periodo(texto: str, ano_padrao: int | None = None) -> date:
     if not limpar(texto):
         return FIM_INDEFINIDO
     return interpretar_data(texto, ano_padrao)
+
+
+def datas_afastamento(inicio: str, fim: str, ano_padrao: int | None) -> tuple[date, date]:
+    # Um extremo com ano explícito ancora o outro, mesmo em escalas de outro ano.
+    if inicio.count("/") == 1 and fim.count("/") == 2:
+        termino = interpretar_data(fim)
+        referencia = interpretar_data(inicio, 2000)
+        anterior = (referencia.month, referencia.day) > (termino.month, termino.day)
+        return interpretar_data(inicio, termino.year - int(anterior)), termino
+    primeiro = interpretar_data(inicio, ano_padrao)
+    if fim.count("/") == 1:
+        referencia = interpretar_data(fim, 2000)
+        seguinte = (referencia.month, referencia.day) < (primeiro.month, primeiro.day)
+        return primeiro, interpretar_data(fim, primeiro.year + int(seguinte))
+    return primeiro, interpretar_fim_periodo(fim, ano_padrao)
 
 
 def formatar_data_fim(fim: date) -> str:
@@ -1588,18 +1611,14 @@ def grupo_possui_escala_com_retem(
     pessoas: list[Pessoa],
     dia: date,
     categoria: str,
-    ausencias: list[Ausencia],
+    plano: PlanoMes,
     restricoes: list[RestricaoPeriodo],
-    feriados: dict[date, str],
 ) -> bool:
     restricoes_dia = restricoes_ativas_no_dia(restricoes, dia)
     disponiveis = [
         pessoa
         for pessoa in pessoas
-        if not motivo_ausencia(pessoa.nome, dia, ausencias)
-        and not bloqueio_rotina_domingo_ferias(
-            pessoa.nome, dia, ausencias, feriados
-        )
+        if (pessoa.nome, dia) not in plano.impedidos
         and permite_categoria(pessoa, categoria, restricoes_dia.get(pessoa.nome))
     ]
     if len(disponiveis) < 4:
@@ -1641,7 +1660,13 @@ def falhas_retem_mes(
     restricoes: list[RestricaoPeriodo],
     feriados: dict[date, str],
     quantidade_grupos: int,
+    acompanhamentos: list[AcompanhamentoServico] | None = None,
+    automaticos_desde: date = date.min,
 ) -> list[tuple[date, str]]:
+    plano = planejar_mes(
+        pessoas, ano, mes, grupo_inicial, quantidade_grupos, ausencias, restricoes,
+        feriados, acompanhamentos, automaticos_desde,
+    )
     grupos = montar_grupos(pessoas, quantidade_grupos)
     sequencia = letras_grupos(quantidade_grupos)
     deslocamento = sequencia.index(grupo_inicial)
@@ -1654,9 +1679,8 @@ def falhas_retem_mes(
             grupos[grupo],
             dia,
             categoria_dia(dia, feriados),
-            ausencias,
+            plano,
             restricoes,
-            feriados,
         ):
             falhas.append((dia, grupo))
     return falhas
@@ -1687,6 +1711,8 @@ def ajustar_grupos_para_garantir_retem(
     saldos_anteriores: dict[str, SaldoAnterior],
     nomes_movidos: set[str],
     quantidade_grupos: int = 3,
+    acompanhamentos: list[AcompanhamentoServico] | None = None,
+    automaticos_desde: date = date.min,
 ) -> tuple[list[Pessoa], list[dict[str, str]], list[tuple[date, str]]]:
     ajustadas = pessoas
     rotacoes: list[dict[str, str]] = []
@@ -1699,6 +1725,8 @@ def ajustar_grupos_para_garantir_retem(
         restricoes,
         feriados,
         quantidade_grupos,
+        acompanhamentos,
+        automaticos_desde,
     )
 
     while falhas:
@@ -1732,6 +1760,8 @@ def ajustar_grupos_para_garantir_retem(
                     restricoes,
                     feriados,
                     quantidade_grupos,
+                    acompanhamentos,
+                    automaticos_desde,
                 )
                 reducao = quantidade_anterior - len(novas_falhas)
                 if reducao <= 0:
@@ -1802,7 +1832,9 @@ def preparar_grupos_mes_para_retem(
     saldos_anteriores: dict[str, SaldoAnterior],
     nomes_movidos: set[str],
     quantidade_grupos: int,
-) -> tuple[list[Pessoa], Path | None, list[dict[str, str]]]:
+    acompanhamentos: list[AcompanhamentoServico] | None = None,
+    automaticos_desde: date = date.min,
+) -> tuple[list[Pessoa], Path | None, list[dict[str, str]], PlanoMes]:
     ajustadas, rotacoes, falhas = ajustar_grupos_para_garantir_retem(
         pessoas,
         ano,
@@ -1814,6 +1846,8 @@ def preparar_grupos_mes_para_retem(
         saldos_anteriores,
         nomes_movidos,
         quantidade_grupos,
+        acompanhamentos,
+        automaticos_desde,
     )
     if falhas:
         raise ValueError(
@@ -1821,8 +1855,12 @@ def preparar_grupos_mes_para_retem(
             f"RETÉM. Dias ainda sem quatro pessoas aptas: "
             f"{descrever_falhas_retem(falhas)}."
         )
+    plano = planejar_mes(
+        ajustadas, ano, mes, grupo_inicial, quantidade_grupos, ausencias, restricoes,
+        feriados, acompanhamentos, automaticos_desde,
+    )
     if not rotacoes:
-        return ajustadas, pessoas_arquivo, []
+        return ajustadas, pessoas_arquivo, [], plano
 
     destino = caminho_pessoas_mes(ano, mes)
     salvar_pessoas_mes(
@@ -1832,7 +1870,7 @@ def preparar_grupos_mes_para_retem(
         rotacoes,
         grupo_fixo=None,
     )
-    return ajustadas, destino, rotacoes
+    return ajustadas, destino, rotacoes, plano
 
 
 def saldos_por_linhas(linhas: list[dict[str, str | int]]) -> dict[str, SaldoAnterior]:
@@ -2180,7 +2218,10 @@ def dias_rotina_domingo_ferias(
         return set()
 
     dias: set[date] = set()
-    if primeiro_dia_util_da_semana(ausencia.inicio, feriados) == ausencia.inicio:
+    if ausencia.inicio > date.min and (
+        ausencia.inicio.weekday() == 0
+        or primeiro_dia_util_da_semana(ausencia.inicio, feriados) == ausencia.inicio
+    ):
         dia = ausencia.inicio.fromordinal(ausencia.inicio.toordinal() - 1)
         while categoria_dia(dia, feriados) == "fim_semana_feriado":
             dias.add(dia)
@@ -2188,7 +2229,8 @@ def dias_rotina_domingo_ferias(
 
     fim_definido = ausencia.fim != FIM_INDEFINIDO
     if fim_definido and (
-        ultimo_dia_util_da_semana(ausencia.fim, feriados) == ausencia.fim
+        ausencia.fim.weekday() == 4
+        or ultimo_dia_util_da_semana(ausencia.fim, feriados) == ausencia.fim
         or ultimo_dia_util_do_mes(ausencia.fim, feriados) == ausencia.fim
     ):
         dia = ausencia.fim.fromordinal(ausencia.fim.toordinal() + 1)
@@ -2199,18 +2241,147 @@ def dias_rotina_domingo_ferias(
     return dias
 
 
-def bloqueio_rotina_domingo_ferias(
+def impedido_por_ausencia(
     nome: str,
     dia: date,
     ausencias: list[Ausencia],
     feriados: dict[date, str],
-) -> Ausencia | None:
+    *,
+    para_saldo: bool = False,
+) -> bool:
+    """A proteção de um dia em cada ponta independe do motivo e do calendário."""
     for ausencia in ausencias:
         if ausencia.nome != nome:
             continue
+        if ausencia.contem(dia):
+            return True
+        vizinho = (ausencia.inicio - dia).days == 1 or (dia - ausencia.fim).days == 1
+        if vizinho and not para_saldo:
+            return True
         if dia in dias_rotina_domingo_ferias(ausencia, feriados):
-            return ausencia
-    return None
+            if not para_saldo or not ausencia.balancear_domingo_ferias:
+                return True
+        elif vizinho:
+            return True
+    return False
+
+
+def exigencias_retorno(ausencias: list[Ausencia]) -> dict[str, list[tuple[date, int]]]:
+    """Unifica períodos consecutivos ou sobrepostos sem somar o mesmo dia duas vezes."""
+    periodos: dict[str, list[tuple[date, date]]] = {}
+    for ausencia in sorted(ausencias, key=lambda item: item.inicio):
+        intervalos = periodos.setdefault(ausencia.nome, [])
+        if intervalos and (ausencia.inicio - intervalos[-1][1]).days <= 1:
+            inicio, fim = intervalos[-1]
+            intervalos[-1] = (inicio, max(fim, ausencia.fim))
+        else:
+            intervalos.append((ausencia.inicio, ausencia.fim))
+
+    retornos: dict[str, list[tuple[date, int]]] = {}
+    for nome, intervalos in periodos.items():
+        for inicio, fim in intervalos:
+            dias = (fim - inicio).days + 1
+            if fim != FIM_INDEFINIDO and dias >= 90:
+                retornos.setdefault(nome, []).append((fim, 2 if dias >= 180 else 1))
+    return retornos
+
+
+def planejar_mes(
+    pessoas: list[Pessoa],
+    ano: int,
+    mes: int,
+    grupo_inicial: str,
+    quantidade_grupos: int,
+    ausencias: list[Ausencia],
+    restricoes: list[RestricaoPeriodo],
+    feriados: dict[date, str],
+    acompanhamentos: list[AcompanhamentoServico] | None = None,
+    automaticos_desde: date = date.min,
+) -> PlanoMes:
+    """Planeja antes da verificação de cobertura, inclusive em cada remanejamento."""
+    inicio = date(ano, mes, 1)
+    fim = date(ano, mes, calendar.monthrange(ano, mes)[1])
+    grupos = letras_grupos(quantidade_grupos)
+    primeiro = grupos.index(grupo_inicial)
+    plano = PlanoMes(set(), [])
+    por_nome = {p.nome: p for p in pessoas}
+    registros: dict[str, dict[date, str]] = {}
+    for item in acompanhamentos or []:
+        dia = interpretar_data(item.dia, ano)
+        nome = item.nome if item.nome in por_nome else nome_detalhe_para_pessoa(item.nome, pessoas)
+        if nome not in por_nome:
+            continue
+        pessoa = por_nome[nome]
+        ativas = restricoes_ativas_no_dia(restricoes, dia).get(nome)
+        if (
+            impedido_por_ausencia(nome, dia, ausencias, feriados)
+            or not permite_categoria(pessoa, categoria_dia(dia, feriados), ativas)
+            or not permite_funcao(pessoa, item.servico, ativas)
+        ):
+            if inicio <= dia <= fim:
+                raise ValueError(
+                    f"Acompanhamento inválido para {nome} em {dia:%d/%m/%Y}. "
+                    "Confira ausências, dias protegidos e restrições."
+                )
+            continue
+        agendados = registros.setdefault(nome, {})
+        if dia in agendados:
+            if agendados[dia] != item.servico and inicio <= dia <= fim:
+                raise ValueError(f"Dois acompanhamentos para {nome} em {dia:%d/%m/%Y}.")
+            continue
+        agendados[dia] = item.servico
+        if inicio <= dia <= fim:
+            plano.acompanhamentos.append(item)
+            plano.impedidos.add((nome, dia))
+
+    retornos = exigencias_retorno(ausencias)
+    for numero in range(1, fim.day + 1):
+        dia = date(ano, mes, numero)
+        grupo = grupos[(primeiro + numero - 1) % quantidade_grupos]
+        categoria = categoria_dia(dia, feriados)
+        ativas_dia = restricoes_ativas_no_dia(restricoes, dia)
+        for pessoa in pessoas:
+            nome = pessoa.nome
+            if impedido_por_ausencia(nome, dia, ausencias, feriados):
+                plano.impedidos.add((nome, dia))
+                continue
+            periodos = retornos.get(nome, [])
+            retorno = next((r for r in reversed(periodos) if r[0] < dia), None)
+            if retorno is None:
+                continue
+            termino, exigidos = retorno
+            agendados = registros.setdefault(nome, {})
+            realizados = sum(termino < data < dia for data in agendados)
+            if realizados >= exigidos:
+                continue
+            plano.impedidos.add((nome, dia))
+            if dia < automaticos_desde or pessoa.grupo != grupo or dia in agendados:
+                continue
+            # Preserva as datas manuais e só completa as vagas ainda não marcadas.
+            proximo = next((fim for fim, _ in periodos if fim > termino), date.max)
+            if realizados + sum(dia < data < proximo for data in agendados) >= exigidos:
+                continue
+            ativas = ativas_dia.get(nome)
+            if not permite_categoria(pessoa, categoria, ativas):
+                continue
+            funcoes = [
+                codigo for codigo, _ in FUNCOES if permite_funcao(pessoa, codigo, ativas)
+            ]
+            if not funcoes:
+                continue
+            # Distribui retornos simultâneos entre os titulares compatíveis.
+            ordem = funcoes[realizados:] + funcoes[:realizados]
+            servico = min(
+                ordem,
+                key=lambda codigo: sum(
+                    datas.get(dia) == codigo for datas in registros.values()
+                ),
+            )
+            agendados[dia] = servico
+            plano.acompanhamentos.append(
+                AcompanhamentoServico(0, nome, dia.strftime("%d/%m/%Y"), servico)
+            )
+    return plano
 
 
 def gerar_escala(
@@ -2224,7 +2395,11 @@ def gerar_escala(
     feriados: dict[date, str],
     quantidade_grupos: int = 3,
     ultimos_servicos: dict[str, date] | None = None,
+    plano: PlanoMes | None = None,
 ) -> tuple[list[dict[str, str]], dict[str, dict[str, int]]]:
+    plano = plano or planejar_mes(
+        pessoas, ano, mes, grupo_inicial, quantidade_grupos, ausencias, restricoes, feriados
+    )
     grupos = montar_grupos(pessoas, quantidade_grupos)
     indice_antiguidade = {pessoa.nome: indice for indice, pessoa in enumerate(pessoas)}
     contagem = criar_contagem(pessoas)
@@ -2265,9 +2440,8 @@ def gerar_escala(
             grupos[grupo],
             dia,
             categoria,
-            ausencias,
+            plano,
             restricoes,
-            feriados,
             contagem,
             saldos_anteriores,
             indice_antiguidade,
@@ -2281,9 +2455,8 @@ def gerar_escala(
             grupos[grupo],
             dia,
             categoria,
-            ausencias,
+            plano,
             restricoes,
-            feriados,
             contagem,
             saldos_anteriores,
             indice_antiguidade,
@@ -2331,6 +2504,8 @@ def gerar_detalhe_periodo(
     trocas: list[TrocaServico] | None = None,
     pessoas_arquivo: Path | None = None,
     ultimos_servicos: dict[str, date] | None = None,
+    acompanhamentos: list[AcompanhamentoServico] | None = None,
+    automaticos_desde: date = date.min,
 ) -> tuple[
     list[dict[str, str]],
     list[dict[str, str]],
@@ -2349,13 +2524,14 @@ def gerar_detalhe_periodo(
     nomes_movidos = nomes_movidos or set()
     pessoas_base = pessoas_base or pessoas
     trocas = trocas or []
+    registros = list(acompanhamentos or [])
     ultimos_servicos = dict(ultimos_servicos or {})
     resultados_trocas: list[tuple[int, int, int, int, list[str]]] = []
 
     for indice_mes, (ano, mes) in enumerate(
         iterar_meses(inicio_ano, inicio_mes, fim_ano, fim_mes)
     ):
-        pessoas, _arquivo_mes, rotacoes_retem = preparar_grupos_mes_para_retem(
+        pessoas, _arquivo_mes, rotacoes_retem, plano = preparar_grupos_mes_para_retem(
             pessoas,
             pessoas_arquivo if indice_mes == 0 else None,
             ano,
@@ -2367,6 +2543,8 @@ def gerar_detalhe_periodo(
             saldo_atual,
             nomes_movidos,
             quantidade_grupos,
+            registros,
+            automaticos_desde,
         )
         if rotacoes_retem:
             nomes_movidos.update(
@@ -2383,6 +2561,7 @@ def gerar_detalhe_periodo(
             feriados,
             quantidade_grupos,
             ultimos_servicos,
+            plano,
         )
         linhas_mes_alt = copiar_linhas_detalhe(linhas_mes)
         trocas_aplicaveis, trocas_aplicadas, mensagens_trocas = aplicar_trocas_mes(
@@ -2391,7 +2570,12 @@ def gerar_detalhe_periodo(
             trocas,
             ano,
             mes,
+            plano,
         )
+        aplicar_acompanhamentos_mes(
+            linhas_mes_alt, pessoas, plano.acompanhamentos, ano, mes
+        )
+        registros.extend(a for a in plano.acompanhamentos if a.numero_linha == 0)
         if trocas_aplicaveis:
             resultados_trocas.append(
                 (ano, mes, trocas_aplicaveis, trocas_aplicadas, mensagens_trocas)
@@ -2520,19 +2704,15 @@ def grupo_tem_tres_disponiveis_com_descanso(
     pessoas: list[Pessoa],
     dia: date,
     categoria: str,
-    ausencias: list[Ausencia],
+    plano: PlanoMes,
     restricoes: list[RestricaoPeriodo],
-    feriados: dict[date, str],
     ultimos_servicos: dict[str, date],
 ) -> bool:
     restricoes_dia = restricoes_ativas_no_dia(restricoes, dia)
     disponiveis = [
         pessoa
         for pessoa in pessoas
-        if not motivo_ausencia(pessoa.nome, dia, ausencias)
-        and not bloqueio_rotina_domingo_ferias(
-            pessoa.nome, dia, ausencias, feriados
-        )
+        if (pessoa.nome, dia) not in plano.impedidos
         and permite_categoria(pessoa, categoria, restricoes_dia.get(pessoa.nome))
         and tem_tres_folgas_entre_servicos(pessoa.nome, dia, ultimos_servicos)
     ]
@@ -2549,12 +2729,18 @@ def grupo_inicial_por_descanso_transicao(
     feriados: dict[date, str],
     quantidade_grupos: int,
     ultimos_servicos: dict[str, date],
+    acompanhamentos: list[AcompanhamentoServico] | None = None,
+    automaticos_desde: date = date.min,
 ) -> str | None:
     grupos = montar_grupos(pessoas, quantidade_grupos)
     primeiro_dia = date(ano, mes, 1)
     categoria = categoria_dia(primeiro_dia, feriados)
     primeiro_viavel: str | None = None
     for grupo in letras_grupos(quantidade_grupos):
+        plano = planejar_mes(
+            pessoas, ano, mes, grupo, quantidade_grupos, ausencias, restricoes,
+            feriados, acompanhamentos, automaticos_desde,
+        )
         try:
             gerar_escala(
                 ano,
@@ -2567,6 +2753,7 @@ def grupo_inicial_por_descanso_transicao(
                 feriados,
                 quantidade_grupos,
                 dict(ultimos_servicos),
+                plano,
             )
             return grupo
         except ValueError:
@@ -2575,9 +2762,8 @@ def grupo_inicial_por_descanso_transicao(
             grupos[grupo],
             primeiro_dia,
             categoria,
-            ausencias,
+            plano,
             restricoes,
-            feriados,
             ultimos_servicos,
         ):
             primeiro_viavel = primeiro_viavel or grupo
@@ -2588,9 +2774,8 @@ def escolher_escalados_do_grupo(
     pessoas: list[Pessoa],
     dia: date,
     categoria: str,
-    ausencias: list[Ausencia],
+    plano: PlanoMes,
     restricoes: list[RestricaoPeriodo],
-    feriados: dict[date, str],
     contagem: dict[str, dict[str, int]],
     saldos_anteriores: dict[str, SaldoAnterior],
     indice_antiguidade: dict[str, int],
@@ -2604,10 +2789,7 @@ def escolher_escalados_do_grupo(
     disponiveis = [
         pessoa
         for pessoa in pessoas
-        if not motivo_ausencia(pessoa.nome, dia, ausencias)
-        and not bloqueio_rotina_domingo_ferias(
-            pessoa.nome, dia, ausencias, feriados
-        )
+        if (pessoa.nome, dia) not in plano.impedidos
         and permite_categoria(pessoa, categoria, restricoes_dia.get(pessoa.nome))
         and (
             not descanso_minimo_ativo
@@ -2890,9 +3072,8 @@ def escolher_retem_do_grupo(
     pessoas: list[Pessoa],
     dia: date,
     categoria: str,
-    ausencias: list[Ausencia],
+    plano: PlanoMes,
     restricoes: list[RestricaoPeriodo],
-    feriados: dict[date, str],
     contagem: dict[str, dict[str, int]],
     saldos_anteriores: dict[str, SaldoAnterior],
     indice_antiguidade: dict[str, int],
@@ -2904,10 +3085,7 @@ def escolher_retem_do_grupo(
         pessoa
         for pessoa in pessoas
         if pessoa not in titulares
-        and not motivo_ausencia(pessoa.nome, dia, ausencias)
-        and not bloqueio_rotina_domingo_ferias(
-            pessoa.nome, dia, ausencias, feriados
-        )
+        and (pessoa.nome, dia) not in plano.impedidos
         and permite_categoria(pessoa, categoria, restricoes_dia.get(pessoa.nome))
     ]
     if not folgados:
@@ -3315,6 +3493,57 @@ def carregar_acompanhamentos_servico(
     return acompanhamentos
 
 
+def historico_acompanhamentos(
+    pessoas: list[Pessoa],
+    ausencias: list[Ausencia],
+    inicio: date,
+    detalhe_anterior: Path | None = None,
+) -> list[AcompanhamentoServico]:
+    """Recupera (A) anteriores, sem presumir que passagens não geradas ocorreram."""
+    retornos = exigencias_retorno(ausencias)
+    if not any(fim < inicio for periodos in retornos.values() for fim, _ in periodos):
+        return []
+
+    arquivos = {
+        caminho for caminho in localizar_detalhes_padrao()
+        if (mes_arquivo := ano_mes_por_nome_arquivo_detalhe(caminho)) is not None
+        and date(*mes_arquivo, 1) < inicio
+    }
+    # Detalhes corridos têm nome próprio e também podem atravessar a virada de mês.
+    periodos_alt: dict[str, tuple[int, Path]] = {}
+    for pasta in (BASE_DIR, SAIDA_DIR):
+        for caminho in pasta.glob("detalhe_*_ALT*.csv"):
+            partes = re.fullmatch(r"(detalhe_\d{6,8}_\d{6,8})_ALT(\d*)", caminho.stem)
+            if partes:
+                base, versao = partes[1], int(partes[2] or 0)
+                if base not in periodos_alt or versao > periodos_alt[base][0]:
+                    periodos_alt[base] = (versao, caminho)
+    arquivos.update(caminho for _, caminho in periodos_alt.values())
+    if detalhe_anterior is not None:
+        arquivos.add(detalhe_anterior)
+
+    registros = []
+    for caminho in sorted(arquivos):
+        for linha in ler_tabela(caminho):
+            if not linha.get("data"):
+                continue
+            dia = interpretar_data(linha["data"])
+            if dia >= inicio:
+                continue
+            for codigo, _ in FUNCOES:
+                campo = campo_servico_detalhe(codigo)
+                valor = linha.get(campo) or (linha.get("operador") if codigo == "OD" else "")
+                for parte in (valor or "").splitlines()[1:]:
+                    if not parte.strip().endswith(MARCADOR_ACOMPANHANDO):
+                        continue
+                    nome = nome_detalhe_para_pessoa(
+                        parte.strip().removesuffix(MARCADOR_ACOMPANHANDO), pessoas
+                    )
+                    if nome in retornos:
+                        registros.append(AcompanhamentoServico(0, nome, linha["data"], codigo))
+    return registros
+
+
 def normalizar_servico_acompanhamento(servico: str, numero_linha: int) -> str:
     valor = normalizar_nome(servico)
     aliases = {
@@ -3397,8 +3626,10 @@ def aplicar_acompanhamentos_mes(
             )
             continue
 
-        nome = nome_detalhe_para_pessoa(acompanhamento.nome, pessoas)
-        if not nome:
+        nome = acompanhamento.nome
+        if nome not in pessoas_por_nome:
+            nome = nome_detalhe_para_pessoa(nome, pessoas)
+        if nome not in pessoas_por_nome:
             mensagens.append(
                 f"- linha {acompanhamento.numero_linha}, {data_formatada}: "
                 f"{acompanhamento.nome} não está na base de grupos."
@@ -3521,6 +3752,7 @@ def aplicar_trocas_mes(
     trocas: list[TrocaServico],
     ano: int,
     mes: int,
+    plano: PlanoMes,
 ) -> tuple[int, int, list[str]]:
     if not trocas:
         return 0, 0, []
@@ -3578,6 +3810,7 @@ def aplicar_trocas_mes(
                 )
                 continue
 
+            validar_destino_troca(plano, destino, data_troca)
             ocorrencias_destino = localizar_ocorrencias_troca(
                 linha, destino, pessoas
             )
@@ -3602,6 +3835,14 @@ def aplicar_trocas_mes(
             )
 
     return aplicaveis, aplicadas, mensagens
+
+
+def validar_destino_troca(plano: PlanoMes, destino: str, dia: date) -> None:
+    if (destino, dia) in plano.impedidos:
+        raise ValueError(
+            f"Troca inválida em {dia:%d/%m/%Y}. {destino} está impedido "
+            "por ausência, dia protegido ou acompanhamento."
+        )
 
 
 def recalcular_contagem_detalhe_linhas(
@@ -3670,7 +3911,7 @@ def preparar_detalhe_alt(
     linhas: list[dict[str, str]],
     pessoas: list[Pessoa],
     trocas: list[TrocaServico],
-    acompanhamentos: list[AcompanhamentoServico],
+    plano: PlanoMes,
     ano: int,
     mes: int,
 ) -> tuple[list[dict[str, str]], int, int, list[str], int, int, list[str]]:
@@ -3681,12 +3922,13 @@ def preparar_detalhe_alt(
         trocas,
         ano,
         mes,
+        plano,
     )
     acompanhamentos_aplicaveis, acompanhamentos_aplicados, mensagens_acompanhamento = (
         aplicar_acompanhamentos_mes(
             linhas_alt,
             pessoas,
-            acompanhamentos,
+            plano.acompanhamentos,
             ano,
             mes,
         )
@@ -4870,22 +5112,13 @@ def dias_indisponiveis_no_periodo(
     fim: date,
     feriados: dict[date, str],
 ) -> int:
-    dias = {
-        inicio.fromordinal(inicio.toordinal() + deslocamento)
-        for deslocamento in range((fim - inicio).days + 1)
-        if motivo_ausencia(
-            nome,
-            inicio.fromordinal(inicio.toordinal() + deslocamento),
-            ausencias,
+    return sum(
+        impedido_por_ausencia(
+            nome, inicio + timedelta(days=deslocamento), ausencias, feriados,
+            para_saldo=True,
         )
-    }
-    for ausencia in ausencias:
-        if ausencia.nome != nome or ausencia.balancear_domingo_ferias:
-            continue
-        for dia in dias_rotina_domingo_ferias(ausencia, feriados):
-            if inicio <= dia <= fim:
-                dias.add(dia)
-    return len(dias)
+        for deslocamento in range((fim - inicio).days + 1)
+    )
 
 
 def ausencia_compensavel_no_periodo(
@@ -5366,22 +5599,19 @@ def main() -> None:
     ENTRADA_DIR.mkdir(exist_ok=True)
     SAIDA_DIR.mkdir(exist_ok=True)
 
-    pessoas_ano_mes: tuple[int, int] | None = None
-    if args.mes is not None:
-        pessoas_ano_mes = (args.ano, args.mes)
-    elif detalhe_periodo and args.detalhe_inicio:
+    inicio_pessoas = date(args.ano, args.mes, 1) if args.mes else None
+    if detalhe_periodo and args.detalhe_inicio:
         try:
             inicio_pessoas, _inicio_com_dia = parsear_limite_periodo(
                 args.detalhe_inicio
             )
         except ValueError as erro:
             raise SystemExit(str(erro)) from erro
-        pessoas_ano_mes = (inicio_pessoas.year, inicio_pessoas.month)
 
     pessoas_arquivo = resolver_pessoas_padrao(
         args.pessoas,
-        pessoas_ano_mes[0] if pessoas_ano_mes else None,
-        pessoas_ano_mes[1] if pessoas_ano_mes else None,
+        inicio_pessoas.year if inicio_pessoas else None,
+        inicio_pessoas.month if inicio_pessoas else None,
     )
     grupo_fixo_arquivo = caminho_grupo_fixo()
     if not grupo_fixo_arquivo.exists():
@@ -5407,11 +5637,12 @@ def main() -> None:
         else None
     )
 
+    ano_base = inicio_pessoas.year if inicio_pessoas else args.ano
     if dados:
         pessoas, ausencias, restricoes = carregar_dados(
             dados,
             args.quantidade_grupos,
-            ano_padrao=args.ano,
+            ano_padrao=ano_base,
         )
         pessoas_origem_saida: Path | None = None
     else:
@@ -5419,12 +5650,18 @@ def main() -> None:
             pessoas_arquivo,
             args.quantidade_grupos,
             ausencias_arquivo,
-            ano_padrao=args.ano,
+            ano_padrao=ano_base,
         )
         pessoas_origem_saida = pessoas_arquivo
     feriados = carregar_feriados(feriados_arquivo)
     trocas_servico = carregar_trocas_servico(trocas_arquivo)
     acompanhamentos_servico = carregar_acompanhamentos_servico(acompanhando_arquivo)
+    if inicio_pessoas:
+        acompanhamentos_servico.extend(
+            historico_acompanhamentos(
+                pessoas, ausencias, inicio_pessoas, detalhe_anterior
+            )
+        )
     if args.mes is not None or detalhe_periodo:
         origem_pessoas_texto = dados if dados else pessoas_arquivo
         print(f"Base de grupos considerada: {origem_pessoas_texto}")
@@ -5563,6 +5800,8 @@ def main() -> None:
                 feriados,
                 args.quantidade_grupos,
                 ultimos_servicos_transicao,
+                acompanhamentos_servico,
+                inicio_data,
             )
             if ultimos_servicos_transicao
             else None
@@ -5620,19 +5859,9 @@ def main() -> None:
             trocas_servico,
             pessoas_origem_saida,
             ultimos_servicos_transicao,
+            acompanhamentos_servico,
+            inicio_data,
         )
-        acompanhamentos_periodo_aplicaveis = 0
-        acompanhamentos_periodo_aplicados = 0
-        for ano_periodo, mes_periodo in meses_periodo:
-            aplicaveis, aplicados, _mensagens = aplicar_acompanhamentos_mes(
-                linhas_periodo_alt_completo,
-                pessoas,
-                acompanhamentos_servico,
-                ano_periodo,
-                mes_periodo,
-            )
-            acompanhamentos_periodo_aplicaveis += aplicaveis
-            acompanhamentos_periodo_aplicados += aplicados
         linhas_periodo = filtrar_linhas_periodo(
             linhas_periodo_completo,
             inicio_data,
@@ -5643,10 +5872,7 @@ def main() -> None:
             inicio_data,
             fim_data,
         )
-        trocas_periodo_aplicadas = any(item[3] for item in resultados_trocas_periodo)
-        detalhe_periodo_alt_aplicado = (
-            trocas_periodo_aplicadas or acompanhamentos_periodo_aplicados > 0
-        )
+        detalhe_periodo_alt_aplicado = linhas_periodo_alt != linhas_periodo
         periodo_nome = formatar_nome_periodo(
             inicio_data,
             fim_data,
@@ -5907,6 +6133,7 @@ def main() -> None:
                 feriados,
                 args.quantidade_grupos,
                 ultimos_servicos_transicao,
+                acompanhamentos_servico,
             )
             if ultimos_servicos_transicao
             else None
@@ -5918,7 +6145,7 @@ def main() -> None:
                 detalhe_anterior, args.quantidade_grupos
             )
         )
-        pessoas, pessoas_origem_saida, rotacoes_retem = (
+        pessoas, pessoas_origem_saida, rotacoes_retem, plano = (
             preparar_grupos_mes_para_retem(
                 pessoas,
                 pessoas_origem_saida,
@@ -5931,6 +6158,7 @@ def main() -> None:
                 saldos_anteriores,
                 nomes_movidos,
                 args.quantidade_grupos,
+                acompanhamentos_servico,
             )
         )
         if rotacoes_retem:
@@ -5949,6 +6177,7 @@ def main() -> None:
             feriados,
             args.quantidade_grupos,
             ultimos_servicos_transicao,
+            plano,
         )
         (
             linhas_alt,
@@ -5962,7 +6191,7 @@ def main() -> None:
             linhas,
             pessoas,
             trocas_servico,
-            acompanhamentos_servico,
+            plano,
             args.ano,
             args.mes,
         )
@@ -6138,6 +6367,7 @@ def main() -> None:
             feriados,
             args.quantidade_grupos,
             ultimos_servicos_transicao,
+            acompanhamentos_servico,
         )
         if ultimos_servicos_transicao
         else None
@@ -6147,7 +6377,7 @@ def main() -> None:
         if escala_anterior
         else "A"
     )
-    pessoas, pessoas_origem_saida, rotacoes_retem = preparar_grupos_mes_para_retem(
+    pessoas, pessoas_origem_saida, rotacoes_retem, plano = preparar_grupos_mes_para_retem(
         pessoas,
         pessoas_origem_saida,
         args.ano,
@@ -6159,6 +6389,7 @@ def main() -> None:
         saldos_anteriores,
         nomes_movidos,
         args.quantidade_grupos,
+        acompanhamentos_servico,
     )
     if rotacoes_retem:
         print(
@@ -6176,6 +6407,7 @@ def main() -> None:
         feriados,
         args.quantidade_grupos,
         ultimos_servicos_transicao,
+        plano,
     )
     (
         linhas_alt,
@@ -6189,7 +6421,7 @@ def main() -> None:
         linhas,
         pessoas,
         trocas_servico,
-        acompanhamentos_servico,
+        plano,
         args.ano,
         args.mes,
     )

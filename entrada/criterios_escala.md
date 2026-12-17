@@ -59,7 +59,8 @@ Somente integrantes do grupo responsável concorrem.
 
 Ficam fora da escolha:
 
-- militares ausentes na data;
+- militares ausentes, na véspera ou no dia seguinte à ausência;
+- militares em dias protegidos de férias ou com acompanhamento pendente;
 - militares incompatíveis com a categoria do dia;
 - militares incompatíveis com a função analisada.
 
@@ -87,7 +88,24 @@ Se nenhum grupo inicial conseguir fechar a transição respeitando essa regra, a
 geração é interrompida no primeiro dia impossível, indicando que faltam três
 pessoas disponíveis com três folgas.
 
-## 4.2. Domingo/feriado encostado às férias
+## 4.2. Saída e retorno de qualquer ausência
+
+O bloqueio vale do dia anterior a `inicio` até o dia posterior a `fim`, inclusive,
+em dias corridos. Vale para AN, AD, OD, RETÉM, trocas e acompanhamentos, mesmo
+na virada do mês ou do ano. Uma restrição de função sem ausência não cria
+esse bloqueio. Para uma ausência sem data final, o retorno só é programado
+quando houver data de término.
+
+O cálculo proporcional desconta os dias protegidos uma única vez, com a
+exceção dos dias de férias adjacentes configurada abaixo. O prazo de 90 ou 180
+dias considera somente a ausência registrada, sem os dias adicionais de proteção.
+
+## 4.3. Fins de semana e feriados adjacentes às férias
+
+Férias que começam na segunda protegem o sábado e o domingo anteriores.
+Se `fim` for sexta-feira, ficam protegidos o sábado e o domingo seguintes.
+Essas proteções se somam à regra geral, sem deslocar a véspera ou o dia
+seguinte para outro dia útil.
 
 Quando as férias começam no primeiro dia útil da semana, o militar não concorre
 nos dias imediatamente anteriores classificados como `fim_semana_feriado`.
@@ -103,6 +121,28 @@ bloqueados continuam contando como disponíveis para a proporcionalidade:
 sim = bloqueia a escala, mas conta como disponível no saldo proporcional
 não/vazio = bloqueia a escala e desconta da disponibilidade proporcional
 ```
+
+## 4.4. Acompanhamentos obrigatórios
+
+Para cada militar, períodos sobrepostos ou emendados formam uma ausência
+contínua. A contagem inclui o primeiro e o último dia, independentemente do motivo.
+
+| Dias corridos de ausência | Acompanhamentos antes de voltar |
+|---|---:|
+| Até 89 | 0 |
+| 90 a 179 | 1 |
+| 180 ou mais | 2 |
+
+O gerador aproveita os registros válidos de `acompanhando.csv` e as marcações
+`(A)` de detalhes anteriores. Cada data conta uma vez. O que faltar é agendado
+nas próximas passagens aptas do grupo, respeitando o tipo de dia e as funções
+permitidas. A primeira opção é AD, depois OD e AN, distribuindo acompanhamentos
+simultâneos entre os titulares. Até concluir o último acompanhamento, inclusive
+no próprio dia, o militar fica fora das vagas de titular e RETÉM.
+
+Os acompanhamentos aparecem no detalhe `ALT` com `(A)` na mesma célula do
+titular. Não ocupam uma das quatro vagas nem somam serviço no saldo. Se faltar
+uma passagem, o acompanhamento fica para o próximo mês.
 
 ## 5. Escolha de AN, AD e OD
 

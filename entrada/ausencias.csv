@@ -1,30 +1,21 @@
 graduacao;nome;inicio;fim;ausencia;so_diurno;so_noturno;so_dia_semana;so_fim_semana_feriado;so_analista;so_operador;motivo;compensavel;balancear_domingo_ferias
-1ºSG-HN;CUNHA;07/05/26;20/10/26;sim;;;;;;;destacado;não;
-2ºSG-ME;JULIANA;25/05/26;03/06/26;sim;;;;;;;férias;não;sim
-2ºSG-ME;MARIANA;01/06/26;03/07/26;;;;;;;sim;CAPA;;
-3ºSG-ME;ANABEL;15/06/26;26/06/26;;sim;;;;;;férias;;
-3ºSG-ME;CÉSAR AUGUSTO;23/02/26;31/05/26;sim;;;;;;;destacado;não;
-3ºSG-ME;LETICIA MAURITY;08/06/26;19/06/26;sim;;;;;;;férias;não;sim
-CB-ME;NICOLAS;19/05/26;24/05/26;sim;;;;;;;dispensa médica;não;
-3°SG-ME ;LETICIA MAURITY;08/06/26;19/06/26;sim;;;;;;;férias;não;sim
-2°SG-HN;JONEI;10/07/26;27/07/26;sim;;;;;;;férias;não;sim
-2°SG-ME ;MARIANA;15/07/26;29/07/26;sim;;;;;;;férias;não;sim
-2°SG-ME ;LETÍCIA IZABEL;17/07/26;31/07/26;sim;;;;;;;férias;não;sim
-3°SG-ME;ANABEL;27/07/26;13/08/26;sim;;;;;;;férias;não;sim
-3°SG-ME;LETICIA MAURITY;11/08/26;28/08/26;sim;;;;;;;férias;não;sim
-1°SG-HN;GUALBERTO;17/08/26;03/09/26;sim;;;;;;;férias;não;sim
-3°SG-ME;TATYANE;07/09/26;26/09/26;sim;;;;;;;férias;não;sim
-3°SG-ME;CÉSAR AUGUSTO;05/10/26;23/10/26;sim;;;;;;;férias;não;sim
-2°SG-SI;CARVALHO;06/10/26;23/10/26;sim;;;;;;;férias;não;sim
-3°SG-ME;ROSILENE;13/10/26;27/10/26;sim;;;;;;;férias;não;sim
-CB-ME;ÁGATHA;13/10/26;01/11/26;sim;;;;;;;férias;não;sim
-3°SG-ME;CRISTINA;09/11/26;26/11/26;sim;;;;;;;férias;não;sim
-1°SG-HN;MALTEZ;09/11/26;27/11/26;sim;;;;;;;férias;não;sim
-2°SG-ME;JULIANA;09/11/26;28/11/26;sim;;;;;;;férias;não;sim
-2°SG-HN ;COELHO;24/11/26;11/12/26;sim;;;;;;;férias;não;sim
-;CÉSAR AUGUSTO;29/06/26;09/07/26;sim;;;;;;;férias;não;sim
-;TATYANE;07/09/26;26/09/26;sim;;;;;;;destaque;não;
-;NICOLAS;01/07/26;20/07/26;;;;;;;sim;acompanhando;;
-;ÁGATHA;01/07/26;20/07/26;;;;;;;sim;acompanhando;;
-;CÉSAR AUGUSTO;10/07/26;24/07/26;;;;;;;não;acompanhando;;
-;MACEDO;22/06/26;05/07/26;sim;;;;;;;férias;não;sim
+;MALTEZ;1/2/2027;31/12/2033;;sim;;sim;;;sim;antinguidade;não;
+;CUNHA;1/2/2027;31/12/2033;;sim;;sim;;;sim;antinguidade;não;
+;GUALBERTO;1/2/2027;31/12/2033;;sim;;sim;;;sim;antinguidade;não;
+;CUNHA;5/1/2027;22/1/2027;sim;;;;;;;férias;não;
+;LETÍCIA IZABEL;31/12/2026;15/1/27;sim;;;;;;;férias;não;
+;MACEDO;30/12/2026;8/1/2027;sim;;;;;;;férias;não;sim
+;JONEI;4/1/27;13/1/27;sim;;;;;;;férias;não;
+;MATEUS;5/1/27;14/1/27;sim;;;;;;;férias;não;sim
+;SÃO MARTINHO;22/12/26;11/1/27;sim;;;;;;;destaque;não;sim
+;MOTTA;31/12/26;19/1/27;sim;;;;;;;férias;não;sim
+;CARVALHO;04/01/2027;15/1/27;sim;;;;;;;destaque;não;sim
+;ANABEL;1/1/26;31/12/27;sim;;;;;;;licença;não;sim
+;CÉSAR AUGUSTO;7/12/26;5/1/27;sim;;;;;;;férias;não;sim
+;ROSILENE;7/12/2026;5/1/27;sim;;;;;;;férias;não;sim
+;TATYANE;1/1;9/2/27;sim;;;;;;;destaque;não;sim
+;ROBERTA CAPUCHO;1/1;31/12/27;sim;;;;;;;licença;não;sim
+;THAÍS GURGEL;1/1;31/12/27;sim;;;;;;;licença;não;sim
+;ÁGATHA;1/1;2/1/27;sim;;;;;;;férias;não;sim
+;VITÓRIA LOPES;1/1;31/12/27;sim;;;;;;;férias;não;sim
+;NEVES;1/1;31/12/27;sim;;;;;;;férias;não;sim

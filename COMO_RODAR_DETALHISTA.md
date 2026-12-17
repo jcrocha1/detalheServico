@@ -107,4 +107,16 @@ Grad;graduacao;Dia;serviço
 O acompanhado entra na mesma celula da funcao correspondente, em uma nova linha,
 com `(A)` depois do nome.
 
+O programa protege a véspera e o dia seguinte a toda ausência, além dos fins de
+semana adjacentes às férias. Use datas com ano para períodos longos. Se apenas
+uma data informar o ano, ela serve de referência para a outra na virada do ano.
+
+Retornos de 90 a 179 dias exigem um acompanhamento. A partir de 180 dias,
+exigem dois. Confira a versão `ALT` para ver as marcações `(A)`. O gerador
+completa automaticamente as datas que faltam, sem regravar `acompanhando.csv`.
+Mantenha os detalhes anteriores na pasta do projeto ou em `saídas/` para
+recuperar acompanhamentos já marcados, inclusive na virada do mês. Para
+informar um acompanhamento feito fora dessas tabelas, registre-o com data
+completa em `entrada/acompanhando.csv`.
+
 Os arquivos gerados ficam na pasta principal e em `saídas/`. A base do proximo mes fica em `entrada/grupo_AAAA_MM.csv`.

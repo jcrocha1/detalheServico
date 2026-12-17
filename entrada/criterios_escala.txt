@@ -2,7 +2,11 @@ CRITERIOS ATUAIS DA ESCALA
 
 1. O grupo do dia segue A, B, C continuamente.
 2. Somente militares aptos do grupo responsável concorrem.
-3. Ausências retiram a pessoa apenas no período registrado.
+3. Toda ausência bloqueia também a véspera e o dia seguinte, em dias corridos.
+   Férias mantêm a proteção dos fins de semana e feriados adjacentes.
+   De 90 a 179 dias corridos de ausência, é preciso acompanhar um serviço.
+   A partir de 180 dias, são dois em datas distintas. O gerador completa as
+   marcações nas passagens aptas do grupo antes de liberar titular e RETÉM.
 4. Restrições como so_operador valem somente entre inicio e fim.
 5. AN, AD e OD são escolhidos em conjunto.
 6. O primeiro objetivo é equilibrar o total acumulado de serviços.

@@ -531,16 +531,19 @@ def aplicar_sombreamento_dias_especiais(ws, linhas: list[dict[str, str]]) -> Non
 def ajustar_altura_automatica_linhas_detalhe(ws, ano: int, mes: int) -> None:
     ultimo_dia = calendar.monthrange(ano, mes)[1]
     for linha in range(8, 8 + ultimo_dia):
+        linhas_de_texto = 1
         for coluna in range(2, 9):
             celula = ws.cell(linha, coluna)
+            partes = str(celula.value or "").splitlines()
+            linhas_de_texto = max(linhas_de_texto, len(partes))
             celula.alignment = Alignment(
                 horizontal=celula.alignment.horizontal or "center",
                 vertical="center",
-                wrap_text=False,
+                wrap_text=len(partes) > 1,
             )
             if coluna >= 5:
                 celula.font = Font(name="Calibri", size=10)
-        ws.row_dimensions[linha].height = None
+        ws.row_dimensions[linha].height = 17 * linhas_de_texto if linhas_de_texto > 1 else None
 
 
 def limpar_linhas_excedentes_detalhe(ws, ultimo_dia: int, coluna_final: int) -> None:
